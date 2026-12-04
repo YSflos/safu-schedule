@@ -4,16 +4,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10283b">
 <title>САФУ课表</title>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=2">
 <script defer src="./labels.js"></script>
-<script defer src="./app.js"></script>
+<script defer src="./app.js?v=2"></script>
 <header class="top"><div class="wrap masthead"><h1>САФУ课表</h1><button id="language" type="button" lang="ru">Русский</button></div></header>
 <main class="wrap">
   <div class="toolbar">
     <label class="group"><span id="group-label">班级</span><select id="group">
       <option value="111621">111621 · 工艺机械与设备</option><option value="111619">111619 · 石油与天然气工程</option>
     </select></label>
-    <div class="fresh"><span id="sync" role="status">正在载入课表…</span><button id="refresh" type="button">刷新</button></div>
+    <div class="fresh">
+      <span id="sync" role="status">正在载入课表…</span>
+      <button id="refresh" type="button">刷新</button>
+      <span id="refresh-result" class="refresh-result" role="status" hidden></span>
+    </div>
   </div>
   <p id="error" class="error" role="alert" hidden></p>
   <nav class="modes" aria-label="课表视图">
