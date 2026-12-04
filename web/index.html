@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10283b">
+<title>САФУ课表</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./labels.js"></script>
+<script defer src="./app.js"></script>
+<header class="top"><div class="wrap masthead"><h1>САФУ课表</h1><button id="language" type="button" lang="ru">Русский</button></div></header>
+<main class="wrap">
+  <div class="toolbar">
+    <label class="group"><span id="group-label">班级</span><select id="group">
+      <option value="111621">111621 · 工艺机械与设备</option><option value="111619">111619 · 石油与天然气工程</option>
+    </select></label>
+    <div class="fresh"><span id="sync" role="status">正在载入课表…</span><button id="refresh" type="button">刷新</button></div>
+  </div>
+  <p id="error" class="error" role="alert" hidden></p>
+  <nav class="modes" aria-label="课表视图">
+    <button type="button" data-mode="day">日</button><button type="button" data-mode="week">周</button><button type="button" data-mode="month">月</button>
+  </nav>
+  <div class="calendar-heading">
+    <div><h2 id="range"></h2><p id="zone" class="muted">莫斯科时间</p></div>
+    <div class="controls"><button id="previous" type="button">上一日</button><button id="today" type="button">今天</button><button id="next" type="button">下一日</button></div>
+  </div>
+  <div id="content"></div>
+  <footer><a id="source" href="https://ruz.narfu.ru/" target="_blank" rel="noopener">学校课表</a></footer>
+</main>
+<dialog id="details" aria-labelledby="lesson-title"><div class="dialog-head"><h2 id="lesson-title"></h2><form method="dialog"><button id="close" type="submit">关闭</button></form></div><dl id="lesson-info"></dl></dialog>
+</html>
