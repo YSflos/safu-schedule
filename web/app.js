@@ -7,6 +7,7 @@ const site = {
     stale: "暂时无法刷新，正在显示上次取得的课表。", loading: "正在载入课表…", synced: "最近同步",
     checking: "正在检查…", unchanged: "已检查，暂时没有新的同步数据。", updated: "已加载新的课表数据。",
     delayed: "后台同步延迟，当前显示上次成功同步的课表。",
+    liveUnavailable: "学校实时课表暂时无法读取，当前显示最近可用的课表。",
     empty: "当天没有排课。", untitled: "未命名课程", time: "时间", room: "教室", teacher: "教师",
     type: "课型", stream: "分组", views: "课表视图",
     modes: ["日", "周", "月"], prev: ["上一日", "上一周", "上个月"], next: ["下一日", "下一周", "下个月"],
@@ -18,6 +19,7 @@ const site = {
     stale: "Не удалось обновить расписание. Показаны последние полученные данные.", loading: "Загрузка расписания…", synced: "Обновлено",
     checking: "Проверка…", unchanged: "Проверено. Новых данных пока нет.", updated: "Новые данные загружены.",
     delayed: "Синхронизация задерживается. Показаны последние доступные данные.",
+    liveUnavailable: "Не удалось получить данные в реальном времени. Показано последнее доступное расписание.",
     empty: "В этот день занятий нет.", untitled: "Занятие", time: "Время", room: "Аудитория", teacher: "Преподаватель",
     type: "Тип занятия", stream: "Подгруппа", views: "Вид расписания",
     modes: ["День", "Неделя", "Месяц"], prev: ["Предыдущий день", "Предыдущая неделя", "Предыдущий месяц"],
@@ -32,6 +34,7 @@ const modes = ["day", "week", "month"];
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
 const STALE_AFTER = 15 * 60_000;
 const REFRESH_TIMEOUT = 12_000;
+const LIVE_SCHEDULE = "https://safu-schedule-live-ysflos.lyuzunwei.chatgpt.site/schedule.json";
 const fromDay = day => new Date(day + "T12:00:00Z");
 function dateKey(time) {
   const parts = Object.fromEntries(dayFormatter.formatToParts(time).map(part => [part.type, part.value]));
@@ -60,6 +63,7 @@ let selected = dateKey(Date.now());
 let snapshot = null;
 let days = new Map();
 let failed = false;
+let liveUnavailable = false;
 let loading = false;
 let showResult = false;
 let refreshResult = null;
@@ -178,8 +182,12 @@ function updateStatus() {
     ? t().synced + " · " + fmt(new Date(snapshot.syncedAt), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     : failed ? "" : t().loading;
   $("sync").classList.toggle("sync-delayed", Boolean(delayed));
-  $("error").hidden = !failed && !delayed;
-  $("error").textContent = failed ? (snapshot ? t().stale : t().unavailable) : delayed ? t().delayed : "";
+  let warning = "";
+  if (failed) warning = snapshot ? t().stale : t().unavailable;
+  else if (liveUnavailable) warning = t().liveUnavailable;
+  else if (delayed) warning = t().delayed;
+  $("error").hidden = !warning;
+  $("error").textContent = warning;
   const result = $("refresh-result");
   if (result) {
     result.hidden = !refreshResult;
@@ -211,6 +219,24 @@ function render() {
   $("content").replaceChildren(...(mode === "month" ? monthView() : [mode === "week" ? weekView() : lessonsFor(selected)]));
   updateStatus();
 }
+async function fetchSnapshot(address) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REFRESH_TIMEOUT);
+  try {
+    const url = new URL(address, location.href);
+    url.searchParams.set("check", String(Date.now()));
+    const response = await fetch(url, { cache: "no-store", credentials: "omit", signal: controller.signal });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const next = await response.json();
+    if (!Number.isFinite(Date.parse(next?.syncedAt)) || Object.keys(groupIds).some(code => !Array.isArray(next.groups?.[code]))) {
+      throw new Error("Invalid timetable");
+    }
+    return next;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function refresh(manual = false) {
   if (manual) {
     showResult = true;
@@ -222,18 +248,16 @@ async function refresh(manual = false) {
   }
   loading = true;
   updateStatus();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REFRESH_TIMEOUT);
   try {
-    const url = new URL("./schedule.json", location.href);
-    url.searchParams.set("check", String(Date.now()));
-    const response = await fetch(url, { cache: "no-store", signal: controller.signal });
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    const next = await response.json();
-    const syncedAt = Date.parse(next.syncedAt);
-    if (!Number.isFinite(syncedAt) || Object.keys(groupIds).some(code => !Array.isArray(next.groups?.[code]))) {
-      throw new Error("Invalid timetable");
+    let next;
+    try {
+      next = await fetchSnapshot(LIVE_SCHEDULE);
+      liveUnavailable = false;
+    } catch {
+      liveUnavailable = true;
+      next = await fetchSnapshot("./schedule.json");
     }
+    const syncedAt = Date.parse(next.syncedAt);
     const changed = !snapshot || syncedAt > Date.parse(snapshot.syncedAt)
       || (syncedAt === Date.parse(snapshot.syncedAt) && next.syncedAt > snapshot.syncedAt);
     failed = false;
@@ -248,7 +272,6 @@ async function refresh(manual = false) {
     failed = true;
     refreshResult = null;
   } finally {
-    clearTimeout(timeout);
     loading = false;
     showResult = false;
     updateStatus();
